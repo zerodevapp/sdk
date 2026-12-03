@@ -1,4 +1,4 @@
-import { concatHex } from "viem"
+import { concatHex, encodePacked } from "viem"
 import { PolicyFlags } from "../constants.js"
 import {
     RATE_LIMIT_POLICY_CONTRACT,
@@ -21,14 +21,14 @@ export function toRateLimitPolicy({
 }: RateLimitPolicyParams): Policy {
     return {
         getPolicyData: () => {
+            // The policy contracts read each field as a uint48, so encode them as
+            // uint48: a value that doesn't fit (or isn't a whole number) throws
+            // instead of shifting the fields after it.
             if (policyAddress === RATE_LIMIT_POLICY_CONTRACT) {
-                const intervalHex = interval.toString(16).padStart(12, "0")
-                const countHex = count.toString(16).padStart(12, "0")
-                const startAtHex = startAt.toString(16).padStart(12, "0")
-
-                const data = intervalHex + countHex + startAtHex
-
-                return `0x${data}`
+                return encodePacked(
+                    ["uint48", "uint48", "uint48"],
+                    [interval, count, startAt]
+                )
             } else if (
                 policyAddress === RATE_LIMIT_POLICY_WITH_RESET_CONTRACT
             ) {
@@ -37,12 +37,7 @@ export function toRateLimitPolicy({
                         "RATE_LIMIT_POLICY_WITH_RESET_CONTRACT does not support startAt"
                     )
                 }
-                const intervalHex = interval.toString(16).padStart(12, "0")
-                const countHex = count.toString(16).padStart(12, "0")
-
-                const data = intervalHex + countHex
-
-                return `0x${data}`
+                return encodePacked(["uint48", "uint48"], [interval, count])
             } else {
                 throw new Error("Invalid policy address")
             }
